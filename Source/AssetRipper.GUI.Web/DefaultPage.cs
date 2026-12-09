@@ -129,7 +129,6 @@ public abstract class DefaultPage : HtmlPage
 				}
 				using (new Li(writer).End())
 				{
-					new A(writer).WithClass("dropdown-item").WithHref("/PremiumFeatures").Close(Localization.PremiumFeatures);
 				}
 			}
 		}
