@@ -13,3 +13,17 @@ bin
 launchSettings.json
 .DS_Store
 TestResults/
+# AssetBoi personal stuff: never commit game files or rips
+/games/
+/rips/
+/output/
+/testdata/
+*.assets
+*.bundle
+*.unity3d
+*.resS
+global-metadata.dat
+GameAssembly.dll
+libil2cpp.so
+*.apk
+*.obb
