@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -191,13 +191,28 @@ public class AssemblyAnalysisContext : HasCustomAttributesAndName
 
         InitCustomAttributeData();
 
+        int skippedTypes = 0;
         foreach (var il2CppTypeDefinition in Definition.Image.Types)
         {
-            var typeContext = new TypeAnalysisContext(il2CppTypeDefinition, this);
-            Types.Add(typeContext);
-            TypesByName[il2CppTypeDefinition.FullName!] = typeContext;
-            TypesByDefinition[il2CppTypeDefinition] = typeContext;
+            // AssetRipper: a type that can't be read (seen on some Unity 5.x builds) is skipped and counted,
+            // instead of aborting the whole assembly.
+            try
+            {
+                var fullName = il2CppTypeDefinition.FullName!;
+                var typeContext = new TypeAnalysisContext(il2CppTypeDefinition, this);
+                Types.Add(typeContext);
+                TypesByName[fullName] = typeContext;
+                TypesByDefinition[il2CppTypeDefinition] = typeContext;
+            }
+            catch (Exception e)
+            {
+                skippedTypes++;
+                LibCpp2IL.Logging.LibLogger.WarnNewline($"\tSkipping unreadable type definition in {Definition.Image.Name}: {e.Message}");
+            }
         }
+
+        if (skippedTypes > 0)
+            LibCpp2IL.Logging.LibLogger.WarnNewline($"\tSkipped {skippedTypes} unreadable type definitions in {Definition.Image.Name}.");
 
         foreach (var type in Types)
         {
