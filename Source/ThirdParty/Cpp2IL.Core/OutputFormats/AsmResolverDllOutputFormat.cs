@@ -232,6 +232,27 @@ public abstract class AsmResolverDllOutputFormat : Cpp2IlOutputFormat
 
         runtimeContext?.AddAssembly(ourAssembly);
 
+        // Diagnostic: list types that will never get a stub, with their declaring chain, so the cause is visible in the log.
+        int unbuiltLogged = 0;
+        foreach (var t in assemblyContext.Types)
+        {
+            if (unbuiltLogged >= 40) break;
+            try
+            {
+                if (t.Definition != null && t.GetExtraData<TypeDefinition>("AsmResolverType") == null && t.DeclaringType == null)
+                    continue;
+                if (t.GetExtraData<TypeDefinition>("AsmResolverType") == null)
+                {
+                    unbuiltLogged++;
+                    Cpp2IL.Core.Logging.Logger.WarnNewline($"\tDiagnostic: {t.Name} not built; declaring={t.DeclaringType?.Name ?? "null"}; declaringIndex={t.Definition?.DeclaringTypeIndex.ToString() ?? "null"}", "DllOutput");
+                }
+            }
+            catch (Exception e)
+            {
+                Cpp2IL.Core.Logging.Logger.WarnNewline($"\tDiagnostic failed for a type: {e.Message}", "DllOutput");
+            }
+        }
+
         foreach (var il2CppTypeDefinition in assemblyContext.TopLevelTypes)
         {
             if (il2CppTypeDefinition.Name != "<Module>")
