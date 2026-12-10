@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -57,21 +57,65 @@ public sealed class LibCpp2IlReflectionCache
         _il2CppTypeCache.Clear();
     }
 
+    // AssetRipper: some Unity 5.x builds leave out basic types (for example IntPtr or TypedReference)
+    // from the binary's type table, so the lookup used to throw. Fall back to the System type definition.
+    private void AddPrimitiveType(LibCpp2IlContext context, Il2CppTypeEnum e)
+    {
+        var type = context.Binary.AllTypes.FirstOrDefault(t => t.Type == e && t.Byref == 0);
+        if (type == null)
+        {
+            var systemName = PrimitiveSystemName(e);
+            var typeDef = systemName == null ? null : context.Metadata.typeDefs.FirstOrDefault(t => t.Namespace == "System" && t.Name == systemName);
+            if (typeDef != null)
+                type = typeDef.RawType;
+        }
+
+        if (type == null)
+        {
+            LibCpp2IL.Logging.LibLogger.WarnNewline($"\tCould not find primitive type {e} in the binary or metadata. Code that uses it will fail.");
+            return;
+        }
+
+        _primitiveTypeCache[e] = type;
+    }
+
+    private static string? PrimitiveSystemName(Il2CppTypeEnum e) => e switch
+    {
+        Il2CppTypeEnum.IL2CPP_TYPE_VOID => "Void",
+        Il2CppTypeEnum.IL2CPP_TYPE_BOOLEAN => "Boolean",
+        Il2CppTypeEnum.IL2CPP_TYPE_CHAR => "Char",
+        Il2CppTypeEnum.IL2CPP_TYPE_I1 => "SByte",
+        Il2CppTypeEnum.IL2CPP_TYPE_U1 => "Byte",
+        Il2CppTypeEnum.IL2CPP_TYPE_I2 => "Int16",
+        Il2CppTypeEnum.IL2CPP_TYPE_U2 => "UInt16",
+        Il2CppTypeEnum.IL2CPP_TYPE_I4 => "Int32",
+        Il2CppTypeEnum.IL2CPP_TYPE_U4 => "UInt32",
+        Il2CppTypeEnum.IL2CPP_TYPE_I8 => "Int64",
+        Il2CppTypeEnum.IL2CPP_TYPE_U8 => "UInt64",
+        Il2CppTypeEnum.IL2CPP_TYPE_R4 => "Single",
+        Il2CppTypeEnum.IL2CPP_TYPE_R8 => "Double",
+        Il2CppTypeEnum.IL2CPP_TYPE_STRING => "String",
+        Il2CppTypeEnum.IL2CPP_TYPE_I => "IntPtr",
+        Il2CppTypeEnum.IL2CPP_TYPE_U => "UIntPtr",
+        Il2CppTypeEnum.IL2CPP_TYPE_OBJECT => "Object",
+        Il2CppTypeEnum.IL2CPP_TYPE_TYPEDBYREF => "TypedReference",
+        _ => null,
+    };
+
     internal void Init(LibCpp2IlContext context)
     {
         Reset();
         _context = context;
 
         for (var e = Il2CppTypeEnum.IL2CPP_TYPE_VOID; e <= Il2CppTypeEnum.IL2CPP_TYPE_STRING; e++)
-            _primitiveTypeCache[e] = context.Binary.AllTypes.First(t => t.Type == e && t.Byref == 0);
+            AddPrimitiveType(context, e);
 
-        _primitiveTypeCache[Il2CppTypeEnum.IL2CPP_TYPE_TYPEDBYREF] = context.Binary.AllTypes.FirstOrDefault(t => t.Type == Il2CppTypeEnum.IL2CPP_TYPE_TYPEDBYREF && t.Byref == 0)
-            ?? context.Metadata.typeDefs.First(t => t.DeclaringAssembly?.Name is "mscorlib.dll" && t.Namespace is "System" && t.Name is "TypedReference").RawType;
+        AddPrimitiveType(context, Il2CppTypeEnum.IL2CPP_TYPE_TYPEDBYREF);
 
         for (var e = Il2CppTypeEnum.IL2CPP_TYPE_I; e <= Il2CppTypeEnum.IL2CPP_TYPE_U; e++)
-            _primitiveTypeCache[e] = context.Binary.AllTypes.First(t => t.Type == e && t.Byref == 0);
+            AddPrimitiveType(context, e);
 
-        _primitiveTypeCache[Il2CppTypeEnum.IL2CPP_TYPE_OBJECT] = context.Binary.AllTypes.First(t => t.Type == Il2CppTypeEnum.IL2CPP_TYPE_OBJECT && t.Byref == 0);
+        AddPrimitiveType(context, Il2CppTypeEnum.IL2CPP_TYPE_OBJECT);
 
         for (var i = 0; i < context.Metadata.TypeDefinitionCount; i++)
         {
