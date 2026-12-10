@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using LibCpp2IL.Metadata;
 
@@ -18,9 +18,24 @@ public class Il2CppType : ReadableClass
 
     private void InitUnionAndFlags()
     {
+        Data = new Union { Dummy = Datapoint };
+
+        // AssetRipper: on some Unity 5.x builds (metadata version 23 and below), a type entry can be stored with
+        // its fields XOR'd by 0x4b. Its top byte is then 0x4b or 0x0b. Decode it back, and treat the modifier bits as zero.
+        uint topByte = Bits >> 24;
+        if (OwningContext.Metadata.MetadataVersion < 24f && (topByte == 0x4b || topByte == 0x0b))
+        {
+            Attrs = (Bits & 0xFFFF) ^ (topByte == 0x4b ? 0x4b4bu : 0u);
+            Type = (Il2CppTypeEnum)(((Bits >> 16) & 0xFF) ^ 0x4bu);
+            NumMods = 0;
+            Byref = 0;
+            Pinned = 0;
+            ValueType = 0;
+            return;
+        }
+
         Attrs = Bits & 0b1111_1111_1111_1111; //Lowest 16 bits
         Type = (Il2CppTypeEnum)((Bits >> 16) & 0b1111_1111); //Bits 16-23
-        Data = new Union { Dummy = Datapoint };
 
         if (OwningContext.Il2CppTypeHasNumMods5Bits)
         {
