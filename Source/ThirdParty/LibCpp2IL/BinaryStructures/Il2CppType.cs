@@ -27,6 +27,7 @@ public class Il2CppType : ReadableClass
         {
             Attrs = (Bits & 0xFFFF) ^ (topByte == 0x4b ? 0x4b4bu : 0u);
             Type = (Il2CppTypeEnum)(((Bits >> 16) & 0xFF) ^ 0x4bu);
+            Data = new Union { Dummy = Datapoint ^ 0x4B4B4B4Bul };
             NumMods = 0;
             Byref = 0;
             Pinned = 0;
