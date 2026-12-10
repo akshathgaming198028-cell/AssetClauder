@@ -207,12 +207,12 @@ public class AssemblyAnalysisContext : HasCustomAttributesAndName
             catch (Exception e)
             {
                 skippedTypes++;
-                Logger.WarnNewline($"\tSkipping unreadable type definition in {Definition.Image.Name}: {e.Message}");
+                Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipping unreadable type definition in {Definition.Image.Name}: {e.Message}");
             }
         }
 
         if (skippedTypes > 0)
-            Logger.WarnNewline($"\tSkipped {skippedTypes} unreadable type definitions in {Definition.Image.Name}.");
+            Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipped {skippedTypes} unreadable type definitions in {Definition.Image.Name}.");
 
         foreach (var type in Types)
         {
