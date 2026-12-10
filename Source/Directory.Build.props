@@ -1,5 +1,5 @@
-<Project>
-	<PropertyGroup>
+﻿<Project>
+	<PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('ThirdParty'))">
 		<TargetFramework>net11.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
@@ -12,7 +12,7 @@
 		<Authors>ds5678</Authors>
 	</PropertyGroup>
 
-	<ItemGroup>
+	<ItemGroup Condition="!$(MSBuildProjectDirectory.Contains('ThirdParty'))">
 		<Using Include="System" />
 		<Using Include="System.Collections.Generic" />
 		<Using Include="System.Diagnostics.CodeAnalysis" />
