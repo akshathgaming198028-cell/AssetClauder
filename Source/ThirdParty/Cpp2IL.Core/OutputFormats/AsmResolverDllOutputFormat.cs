@@ -1,4 +1,4 @@
-// #define VERBOSE_LOGGING
+﻿// #define VERBOSE_LOGGING
 
 using System;
 using System.Collections.Concurrent;
@@ -235,8 +235,18 @@ public abstract class AsmResolverDllOutputFormat : Cpp2IlOutputFormat
         foreach (var il2CppTypeDefinition in assemblyContext.TopLevelTypes)
         {
             if (il2CppTypeDefinition.Name != "<Module>")
+            {
                 //We skip module because I've never come across an il2cpp assembly with any top-level functions, and it's simpler to skip it as AsmResolver adds one by default.
-                managedModule.TopLevelTypes.Add(BuildStubType(il2CppTypeDefinition));
+                // AssetRipper: a type that can't be built (seen on some Unity 5.x builds) is skipped instead of aborting the whole import.
+                try
+                {
+                    managedModule.TopLevelTypes.Add(BuildStubType(il2CppTypeDefinition));
+                }
+                catch (Exception e)
+                {
+                    Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipping unbuildable stub type {il2CppTypeDefinition.Name}: {e.Message}");
+                }
+            }
         }
 
         if (corLib == null)
@@ -276,7 +286,16 @@ public abstract class AsmResolverDllOutputFormat : Cpp2IlOutputFormat
 
         //Create nested types
         foreach (var cppNestedType in typeContext.NestedTypes)
-            ret.NestedTypes.Add(BuildStubType(cppNestedType));
+        {
+            try
+            {
+                ret.NestedTypes.Add(BuildStubType(cppNestedType));
+            }
+            catch (Exception e)
+            {
+                Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipping unbuildable nested stub type {cppNestedType.Name}: {e.Message}");
+            }
+        }
 
         //Associate this asm resolve td with the type context
         typeContext.PutExtraData("AsmResolverType", ret);
