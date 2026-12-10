@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Reflection;
 using LibCpp2IL.BinaryStructures;
@@ -220,8 +220,21 @@ public class Il2CppTypeDefinition : ReadableClass
     {
         get
         {
-            if (DeclaringType != null)
-                return $"{DeclaringType.FullName}+{Name}";
+            // AssetRipper: if the declaring type can't be read (seen on some Unity 5.x builds), fall back to
+            // the namespace and name instead of throwing. Both lookups use this same getter, so they stay consistent.
+            Il2CppTypeDefinition? declaringType;
+            try
+            {
+                declaringType = DeclaringType;
+            }
+            catch (Exception e)
+            {
+                LibCpp2IL.Logging.LibLogger.WarnNewline($"\tCould not read declaring type of {Name}, using a top-level name: {e.Message}");
+                declaringType = null;
+            }
+
+            if (declaringType != null)
+                return $"{declaringType.FullName}+{Name}";
 
             return $"{(string.IsNullOrEmpty(Namespace) ? "" : $"{Namespace}.")}{Name}";
         }
