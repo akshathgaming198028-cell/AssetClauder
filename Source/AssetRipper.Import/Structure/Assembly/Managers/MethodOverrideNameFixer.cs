@@ -1,4 +1,4 @@
-using Cpp2IL.Core.Api;
+﻿using Cpp2IL.Core.Api;
 using Cpp2IL.Core.Model.Contexts;
 using System.Diagnostics;
 
@@ -16,10 +16,23 @@ internal sealed class MethodOverrideNameFixer : Cpp2IlProcessingLayer
 	public override void Process(ApplicationAnalysisContext appContext, Action<int, int>? progressCallback = null)
 	{
 		HashSet<MethodAnalysisContext> methodsAnalyzed = new();
+		int skipped = 0;
 		foreach (MethodAnalysisContext method in appContext.AllTypes.SelectMany(t => t.Methods))
 		{
-			AnalyzeMethod(method, methodsAnalyzed);
+			// AssetRipper: if a base method can't be read (seen on some Unity 5.x builds), keep this method's own name.
+			try
+			{
+				AnalyzeMethod(method, methodsAnalyzed);
+			}
+			catch (Exception e)
+			{
+				skipped++;
+				Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipping override name fix: {e.Message}", nameof(MethodOverrideNameFixer));
+			}
 		}
+
+		if (skipped > 0)
+			Cpp2IL.Core.Logging.Logger.WarnNewline($"\tSkipped override name fixes for {skipped} methods.", nameof(MethodOverrideNameFixer));
 	}
 
 	private static void AnalyzeMethod(MethodAnalysisContext method, HashSet<MethodAnalysisContext> methodsAnalyzed)
